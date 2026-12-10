@@ -1,0 +1,22 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Local document uploads (dev only)
+apps/api/uploads/
+apps/api/uploads-test/
+
+# Windows reserved device name file (created by bash redirect bugs)
+nul
+NUL
+.env*
+
+# Local document uploads (dev only)
+apps/api/uploads/
+apps/api/uploads-test/

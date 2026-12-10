@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules/
+pnpm-lock.yaml
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.cache/
+.parcel-cache/
+.vercel/
+*.tsbuildinfo
+.eslintcache
+*.log
+*.map
+*.min.js
+
+# Database dumps and uploads
+dump/
+*.bson
+uploads/
+
+# Editor and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets (keeps .env.example readable)
+.env
+.env.*
+!.env.example
+*.pem
+*.key

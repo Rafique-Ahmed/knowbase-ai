@@ -1,0 +1,12 @@
+.next/
+out/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+next-env.d.ts
+*.min.js

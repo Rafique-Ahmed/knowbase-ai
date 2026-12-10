@@ -1,0 +1,13 @@
+# KnowBase web app
+- Package: `apps/web`; Next.js `16.4.6`, React `19.3.0`, TypeScript `5.9.3`.
+- App Router is under `apps/web/app/`; no `src/` tree.
+- Styling: Tailwind CSS 4 via PostCSS and utility classes.
+- `cacheComponents` is not configured in `apps/web/next.config.ts`.
+- No `proxy.ts` or `middleware.ts` currently exists in `apps/web`.
+- Express API at `apps/api` owns all data access and business logic; Next.js is UI/client only.
+- Dev: `pnpm --filter web dev` (`next dev`); build: `pnpm --filter web build` (`next build`).
+- Lint: `pnpm --filter web lint` (Oxlint, then ESLint).
+- Typecheck: `pnpm --filter web typecheck` (`tsc --noEmit`).
+- Test: <not configured; no script in apps/web/package.json>.
+- Successful writes are formatted automatically; run lint and typecheck before done.
+- Never weaken lint or format configuration.
