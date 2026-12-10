@@ -29,7 +29,7 @@
     "mongoose": "^9.13.1",
     "multer": "^2.5.0",
     "p-limit": "^7.3.3",
-    "pdf-parse": "^2.4.5",
+    "pdf-parse": "1.1.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "swagger-ui-express": "^5.0.1",

@@ -15,6 +15,7 @@ const UpdateKnowledgeBaseInput = updateKnowledgeBaseSchema.meta({ id: "UpdateKno
 
 const workspaceIdParam = z.object({ workspaceId: z.string() });
 const kbParam = z.object({ workspaceId: z.string(), kbId: z.string() });
+const docKbParams = z.object({ workspaceId: z.string(), kbId: z.string(), docId: z.string() });
 
 const ok = (description: string) => ({ description });
 
@@ -157,6 +158,7 @@ export const openApiDocument = new OpenApiGeneratorV3([
   UpdateWorkspaceInput,
   CreateKnowledgeBaseInput,
   UpdateKnowledgeBaseInput,
+  docKbParams,
 ]).generateDocument({
   openapi: "3.0.0",
   info: { title: "KnowBase AI API", version: "0.1.0" },

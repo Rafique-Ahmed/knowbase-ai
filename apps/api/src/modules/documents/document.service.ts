@@ -1,8 +1,11 @@
 import { KnowledgeBase } from "../../models/KnowledgeBase.js";
 import { Document } from "../../models/Document.js";
+import { DocumentChunk } from "../../models/DocumentChunk.js";
 import { AppError } from "../../lib/AppError.js";
 import { LocalStorage } from "../../lib/storage/local.js";
 import { logger } from "../../lib/logger.js";
+import { extractPdfText } from "./extract.js";
+import { chunkText } from "./chunk.js";
 
 const storage = new LocalStorage();
 
@@ -26,8 +29,9 @@ export async function uploadDocument(
     throw new AppError(500, "Storage put failed", "STORAGE_PUT_FAILED");
   }
 
+  let doc;
   try {
-    const doc = await Document.create({
+    doc = await Document.create({
       workspaceId,
       knowledgeBaseId: kbId,
       createdBy: userId,
@@ -39,7 +43,6 @@ export async function uploadDocument(
       chunkCount: 0,
       storageKey: key,
     });
-    return doc;
   } catch (createErr) {
     try {
       await storage.delete(key);
@@ -47,6 +50,57 @@ export async function uploadDocument(
       logger.warn({ err: cleanupErr, key }, "storage cleanup failed after db error");
     }
     throw createErr;
+  }
+
+  try {
+    const extraction = await extractPdfText(file.buffer);
+    const text = extraction.text.trim();
+
+    if (text.length === 0) {
+      await Document.updateOne(
+        { _id: doc.id },
+        { $set: { status: "failed", errorCode: "NO_TEXT_EXTRACTED" } }
+      );
+      return (await Document.findById(doc.id).lean())!;
+    }
+
+    const chunks = chunkText(text);
+    if (chunks.length === 0) {
+      await Document.updateOne(
+        { _id: doc.id },
+        { $set: { status: "failed", errorCode: "NO_TEXT_EXTRACTED" } }
+      );
+      return (await Document.findById(doc.id).lean())!;
+    }
+
+    const chunkDocs = chunks.map((chunkTextValue, idx) => ({
+      workspaceId,
+      knowledgeBaseId: kbId,
+      documentId: doc!.id,
+      text: chunkTextValue,
+      position: idx,
+    }));
+
+    await DocumentChunk.insertMany(chunkDocs);
+
+    await Document.updateOne(
+      { _id: doc.id },
+      { $set: { status: "ready", chunkCount: chunkDocs.length } }
+    );
+
+    return (await Document.findById(doc.id).lean())!;
+  } catch (extractErr) {
+    logger.warn({ err: extractErr, documentId: doc.id }, "extraction failed");
+    try {
+      await DocumentChunk.deleteMany({ documentId: doc.id });
+    } catch (cleanupErr) {
+      logger.warn({ err: cleanupErr, documentId: doc.id }, "chunk cleanup failed");
+    }
+    await Document.updateOne(
+      { _id: doc.id },
+      { $set: { status: "failed", errorCode: "EXTRACTION_FAILED" } }
+    );
+    return (await Document.findById(doc.id).lean())!;
   }
 }
 

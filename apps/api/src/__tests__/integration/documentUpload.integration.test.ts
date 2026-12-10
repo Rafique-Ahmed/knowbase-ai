@@ -1,19 +1,35 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import request from "supertest";
+import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { rm, mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { app } from "../../index.js";
 import { connectTestDb, disconnectTestDb, clearTestDb } from "../helpers/testDb.js";
 import { Workspace } from "../../models/Workspace.js";
 import { Document } from "../../models/Document.js";
+import { DocumentChunk } from "../../models/DocumentChunk.js";
+
+const testDir = fileURLToPath(new URL(".", import.meta.url));
+
+// Minimal empty PDF (valid header, no extractable text).
+// Used by tests that expect NO_TEXT_EXTRACTED or fail before extraction.
 const PDF_BASE64 =
   "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PmVuZG9iagoyIDAgb2JqCjw8L1R5cGUvUGFnZXMvS2lkc1szIDAgUl0vQ291bnQgMT4+ZW5kb2JqCjMgMCBvYmoKPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1MiAwMDAwMCBuIAowMDAwMDAwMTAxIDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA0L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMTc4CiUlRU9GCg==";
 
 const pdfBuffer = () => Buffer.from(PDF_BASE64, "base64");
 
-// Minimal JPEG header (magic bytes FF D8 FF)
+// Real PDF with extractable text (fixture file).
+// Used by tests that need extraction to succeed and produce chunkCount > 0.
+const realPdfBuffer = () => readFileSync(resolve(testDir, "../fixtures/sample.pdf"));
+
+// Minimal JPEG header (magic bytes FF D8 FF) — used for the "wrong file type" test.
 const jpegBuffer = () =>
-  Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+  Buffer.from([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46,
+    0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+  ]);
 
 const uniqueEmail = (tag: string) => `${tag}-${randomUUID()}@example.com`;
 
@@ -23,7 +39,9 @@ async function registerAgent() {
   const res = await agent
     .post("/api/auth/sign-up/email")
     .send({ email, password: "password123", name: "Test User" });
-  if (res.status !== 200) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 200) {
+    throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
   return { agent, email, userId: res.body.user.id as string };
 }
 
@@ -31,7 +49,9 @@ async function createWorkspace(agent: ReturnType<typeof request.agent>) {
   const res = await agent
     .post("/api/workspaces")
     .send({ name: "Test WS", slug: `ws-${randomUUID().slice(0, 8)}` });
-  if (res.status !== 201) throw new Error(`workspace create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 201) {
+    throw new Error(`workspace create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
   return res.body.data.id as string;
 }
 
@@ -39,7 +59,9 @@ async function createKb(agent: ReturnType<typeof request.agent>, workspaceId: st
   const res = await agent
     .post(`/api/workspaces/${workspaceId}/knowledge-bases`)
     .send({ name: "Test KB", slug: `kb-${randomUUID().slice(0, 8)}` });
-  if (res.status !== 201) throw new Error(`kb create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 201) {
+    throw new Error(`kb create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
   return res.body.data.id as string;
 }
 
@@ -61,18 +83,25 @@ beforeEach(async () => {
 });
 
 describe("document upload", () => {
-  it("1. owner uploads a valid PDF → 201 queued", async () => {
+  it("1. owner uploads a valid PDF → 201 ready", async () => {
     const { agent } = await registerAgent();
     const wsId = await createWorkspace(agent);
     const kbId = await createKb(agent, wsId);
 
     const res = await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "test.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "test.pdf", contentType: "application/pdf" });
+
+    if (res.body?.data?.status !== "ready") {
+      process.stdout.write(
+        `UPLOAD DEBUG: status=${res.body?.data?.status} errorCode=${res.body?.data?.errorCode} chunkCount=${res.body?.data?.chunkCount}\n`
+      );
+    }
 
     expect(res.status).toBe(201);
     expect(res.body.data.id).toBeDefined();
-    expect(res.body.data.status).toBe("queued");
+    expect(res.body.data.status).toBe("ready");
+    expect(res.body.data.chunkCount).toBeGreaterThan(0);
     expect(res.body.data.mime).toBe("application/pdf");
     expect(res.body.data.originalName).toBe("test.pdf");
     expect(res.body.data.safeName).not.toBe("test.pdf");
@@ -91,7 +120,7 @@ describe("document upload", () => {
 
     const res = await memberAgent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "test.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "test.pdf", contentType: "application/pdf" });
 
     expect(res.status).toBe(201);
   });
@@ -143,8 +172,7 @@ describe("document upload", () => {
     const wsId = await createWorkspace(agent);
     const kbId = await createKb(agent, wsId);
 
-    const res = await agent
-      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`);
+    const res = await agent.post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`);
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("NO_FILE");
@@ -157,16 +185,15 @@ describe("document upload", () => {
 
     const res = await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "../../etc/passwd.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "../../etc/passwd.pdf", contentType: "application/pdf" });
 
     expect(res.status).toBe(201);
 
     // multer/busboy applies path.basename() to incoming filenames as a security
-    // defense — the server never sees the traversal prefix. Assert the actual
-    // (secure) behavior: only the basename reaches the handler.
+    // defense — the server never sees the traversal prefix.
     expect(res.body.data.originalName).toBe("passwd.pdf");
 
-    // safeName is internal (not in the DTO) — verify the actual file path is safe
+    // safeName is internal (not in the DTO) — verify the actual file path is safe.
     const doc = await Document.findById(res.body.data.id).lean();
     expect(doc).toBeTruthy();
     expect(doc?.safeName).toMatch(/^[0-9a-f-]{36}\.pdf$/);
@@ -182,10 +209,10 @@ describe("document upload", () => {
 
     await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "a.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "a.pdf", contentType: "application/pdf" });
     await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "b.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "b.pdf", contentType: "application/pdf" });
 
     const res = await agent.get(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`);
 
@@ -213,7 +240,7 @@ describe("document upload", () => {
 
     const upRes = await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "get.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "get.pdf", contentType: "application/pdf" });
     const docId = upRes.body.data.id as string;
 
     const res = await agent.get(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`);
@@ -230,7 +257,7 @@ describe("document upload", () => {
 
     const upRes = await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${kb1}/documents`)
-      .attach("file", pdfBuffer(), { filename: "x.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "x.pdf", contentType: "application/pdf" });
     const docId = upRes.body.data.id as string;
 
     const res = await agent.get(`/api/workspaces/${wsId}/knowledge-bases/${kb2}/documents/${docId}`);
@@ -245,9 +272,68 @@ describe("document upload", () => {
 
     const res = await agent
       .post(`/api/workspaces/${wsId}/knowledge-bases/${fakeKbId}/documents`)
-      .attach("file", pdfBuffer(), { filename: "x.pdf", contentType: "application/pdf" });
+      .attach("file", realPdfBuffer(), { filename: "x.pdf", contentType: "application/pdf" });
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe("KNOWLEDGE_BASE_NOT_FOUND");
+  });
+
+  it("13. empty PDF (no extractable text) → failed NO_TEXT_EXTRACTED", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kbId = await createKb(agent, wsId);
+
+    const res = await agent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", pdfBuffer(), { filename: "empty.pdf", contentType: "application/pdf" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe("failed");
+    expect(res.body.data.errorCode).toBe("NO_TEXT_EXTRACTED");
+    expect(res.body.data.chunkCount).toBe(0);
+  });
+
+  it("14. corrupt PDF (valid magic, broken body) → failed EXTRACTION_FAILED", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kbId = await createKb(agent, wsId);
+
+    const corrupt = pdfBuffer().subarray(0, 8); // just "%PDF-1.4", no valid xref
+
+    const res = await agent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", corrupt, { filename: "corrupt.pdf", contentType: "application/pdf" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe("failed");
+    expect(res.body.data.errorCode).toBe("EXTRACTION_FAILED");
+    expect(res.body.data.chunkCount).toBe(0);
+  });
+
+  it("15. chunks are persisted with correct metadata after upload", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kbId = await createKb(agent, wsId);
+
+    const res = await agent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", realPdfBuffer(), { filename: "with-chunks.pdf", contentType: "application/pdf" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe("ready");
+    expect(res.body.data.chunkCount).toBeGreaterThan(0);
+
+    const docId = res.body.data.id as string;
+    const chunks = await DocumentChunk.find({ documentId: docId }).sort({ position: 1 }).lean();
+    expect(chunks.length).toBeGreaterThan(0);
+    expect(chunks.length).toBe(res.body.data.chunkCount);
+
+    for (let i = 0; i < chunks.length; i++) {
+      expect(String(chunks[i].workspaceId)).toBe(wsId);
+      expect(String(chunks[i].knowledgeBaseId)).toBe(kbId);
+      expect(String(chunks[i].documentId)).toBe(docId);
+      expect(chunks[i].position).toBe(i);
+      expect(chunks[i].text.length).toBeGreaterThan(0);
+    }
   });
 });
