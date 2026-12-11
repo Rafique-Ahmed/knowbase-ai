@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireWorkspaceMember } from "../../middleware/requireWorkspaceMember.js";
+import { requireWorkspaceRole } from "../../middleware/requireWorkspaceRole.js";
 import { upload } from "../../middleware/upload.js";
 import { validatePdf } from "../../middleware/validatePdf.js";
-import { uploadDocument, listDocuments, getDocument } from "./document.service.js";
+import { uploadDocument, deleteDocument, listDocuments, getDocument } from "./document.service.js";
 import type { DocumentDoc } from "../../models/Document.js";
 
 function toDTO(doc: DocumentDoc & { _id: unknown }): {
@@ -68,3 +69,15 @@ documentRouter.get("/:docId", async (req: any, res: any) => {
   const doc = await getDocument(req.params.workspaceId, req.params.kbId, req.params.docId);
   res.json({ data: toDTO(doc) });
 });
+
+documentRouter.delete(
+  "/:docId",
+  requireWorkspaceRole(["owner", "admin"]),
+  async (req, res) => {
+    const workspaceId = req.params.workspaceId as string;
+    const kbId = req.params.kbId as string;
+    const docId = req.params.docId as string;
+    await deleteDocument(workspaceId, kbId, docId);
+    res.status(204).end();
+  },
+);

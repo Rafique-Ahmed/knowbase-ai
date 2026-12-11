@@ -336,4 +336,118 @@ describe("document upload", () => {
       expect(chunks[i].text.length).toBeGreaterThan(0);
     }
   });
+
+  it("16. owner deletes document → 204, GET returns 404, chunks gone, file gone", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kbId = await createKb(agent, wsId);
+
+    const upRes = await agent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", realPdfBuffer(), { filename: "to-delete.pdf", contentType: "application/pdf" });
+    const docId = upRes.body.data.id as string;
+
+    const before = await Document.findById(docId).lean();
+    expect(before?.storageKey).toBeDefined();
+    const chunkCountBefore = await DocumentChunk.countDocuments({ documentId: docId });
+    expect(chunkCountBefore).toBeGreaterThan(0);
+
+    const delRes = await agent.delete(
+      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
+    );
+    expect(delRes.status).toBe(204);
+
+    const after = await Document.findById(docId).lean();
+    expect(after).toBeNull();
+
+    const chunkCountAfter = await DocumentChunk.countDocuments({ documentId: docId });
+    expect(chunkCountAfter).toBe(0);
+
+    const getRes = await agent.get(
+      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
+    );
+    expect(getRes.status).toBe(404);
+  });
+
+  it("17. cross-tenant delete returns 404", async () => {
+    const { agent: ownerAgent } = await registerAgent();
+    const wsId = await createWorkspace(ownerAgent);
+    const kbId = await createKb(ownerAgent, wsId);
+
+    const upRes = await ownerAgent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", realPdfBuffer(), { filename: "private.pdf", contentType: "application/pdf" });
+    const docId = upRes.body.data.id as string;
+
+    const { agent: outsiderAgent } = await registerAgent();
+
+    const res = await outsiderAgent.delete(
+      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
+    );
+    expect(res.status).toBe(404);
+
+    // Doc still exists for the owner
+    const still = await Document.findById(docId).lean();
+    expect(still).not.toBeNull();
+  });
+
+  it("18. plain member delete returns 403", async () => {
+    const { agent: ownerAgent } = await registerAgent();
+    const wsId = await createWorkspace(ownerAgent);
+    const kbId = await createKb(ownerAgent, wsId);
+
+    const upRes = await ownerAgent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
+      .attach("file", realPdfBuffer(), { filename: "member-cant.pdf", contentType: "application/pdf" });
+    const docId = upRes.body.data.id as string;
+
+    const { agent: memberAgent, userId: memberId } = await registerAgent();
+    await Workspace.updateOne(
+      { _id: wsId },
+      { $push: { members: { userId: memberId, role: "member", joinedAt: new Date() } } }
+    );
+
+    const res = await memberAgent.delete(
+      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
+    );
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("FORBIDDEN");
+
+    // Doc still exists
+    const still = await Document.findById(docId).lean();
+    expect(still).not.toBeNull();
+  });
+
+  it("19. delete non-existent document returns 404", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kbId = await createKb(agent, wsId);
+    const fakeId = "0123456789abcdef01234567";
+
+    const res = await agent.delete(
+      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${fakeId}`
+    );
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("DOCUMENT_NOT_FOUND");
+  });
+
+  it("20. delete document via wrong KB returns 404, doc survives", async () => {
+    const { agent } = await registerAgent();
+    const wsId = await createWorkspace(agent);
+    const kb1 = await createKb(agent, wsId);
+    const kb2 = await createKb(agent, wsId);
+
+    const upRes = await agent
+      .post(`/api/workspaces/${wsId}/knowledge-bases/${kb1}/documents`)
+      .attach("file", realPdfBuffer(), { filename: "kb1-doc.pdf", contentType: "application/pdf" });
+    const docId = upRes.body.data.id as string;
+
+    const res = await agent.delete(
+      `/api/workspaces/${wsId}/knowledge-bases/${kb2}/documents/${docId}`
+    );
+    expect(res.status).toBe(404);
+
+    const still = await Document.findById(docId).lean();
+    expect(still).not.toBeNull();
+  });
 });

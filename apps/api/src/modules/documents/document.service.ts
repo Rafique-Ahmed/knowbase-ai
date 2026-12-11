@@ -128,3 +128,29 @@ export async function getDocument(workspaceId: string, kbId: string, docId: stri
 
   return doc;
 }
+
+export async function deleteDocument(workspaceId: string, kbId: string, docId: string) {
+  const doc = await Document.findOne({
+    _id: docId,
+    workspaceId,
+    knowledgeBaseId: kbId,
+  }).lean();
+
+  if (!doc) {
+    throw new AppError(404, "Document not found", "DOCUMENT_NOT_FOUND");
+  }
+
+  // Order: delete DB records first, then storage file (best-effort).
+  // DB records are the source of truth. An orphaned file on disk is a
+  // recoverable storage leak; an orphaned DB record pointing at a missing
+  // file breaks downstream extraction/retrieval. So: DB first, file last.
+  await DocumentChunk.deleteMany({ documentId: docId });
+  await Document.deleteOne({ _id: docId });
+
+  try {
+    await storage.delete(doc.storageKey);
+  } catch (cleanupErr) {
+    // DB state is already consistent; log the orphan and continue.
+    logger.warn({ err: cleanupErr, key: doc.storageKey }, "storage delete failed after DB cleanup");
+  }
+}
