@@ -7,3 +7,11 @@
 - **STEP 6 complete.** Knowledge-base CRUD with nested workspace URLs, role enforcement (owner/admin mutate, all members read), compound slug uniqueness within workspace (create + update paths both return 409 KNOWLEDGE_BASE_SLUG_TAKEN), non-empty delete guard returns 409 KNOWLEDGE_BASE_NOT_EMPTY.
 - **Step 7: Swagger/OpenAPI wiring** — ADR-007 documented; `openapi.ts` wired with `.meta({ id })`-enhanced Zod schemas; runtime verified (4 named schemas in `components.schemas`; paths populated).
 - **Test suite:** 32/32 passing. Lint: 0/0. Typecheck: clean.
+### STEP 7b — Document ingestion pipeline (COMPLETE)
+
+- **pdf-parse@1.1.1** (pinned — v2.x class API incompatible with function-based usage)
+- **extract.ts** — createRequire + shape detection (handles CJS/ESM interop)
+- **chunk.ts** — 2000-char target / 200-char overlap, paragraph/sentence/word boundaries
+- **document.service.ts** — synchronous extraction: extract → chunk → DocumentChunk.insertMany → status update
+- **Status transitions**: queued → ready (chunkCount>0) or failed (NO_TEXT_EXTRACTED, EXTRACTION_FAILED)
+- **Coverage**: 7 unit (chunker) + 15 integration (upload, extraction, persistence, errors) = **54/54**

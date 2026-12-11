@@ -151,6 +151,53 @@ registry.registerPath({
   },
 });
 
+// ---- /api/workspaces/{workspaceId}/knowledge-bases/{kbId}/documents ----
+registry.registerPath({
+  method: "post",
+  path: "/api/workspaces/{workspaceId}/knowledge-bases/{kbId}/documents",
+  request: {
+    params: kbParam,
+    body: {
+      content: {
+        "multipart/form-data": {
+          schema: z.object({
+            file: z.string().meta({ format: "binary" }),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: ok("Document created"),
+    400: ok("Validation error"),
+    401: ok("Unauthorized"),
+    404: ok("Workspace not found"),
+    413: ok("File too large"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/workspaces/{workspaceId}/knowledge-bases/{kbId}/documents",
+  request: { params: kbParam },
+  responses: {
+    200: ok("List of documents"),
+    401: ok("Unauthorized"),
+    404: ok("Workspace not found"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/workspaces/{workspaceId}/knowledge-bases/{kbId}/documents/{docId}",
+  request: { params: docKbParams },
+  responses: {
+    200: ok("Document"),
+    401: ok("Unauthorized"),
+    404: ok("Not found"),
+  },
+});
+
 // ---- generate ----
 export const openApiDocument = new OpenApiGeneratorV3([
   ...registry.definitions,

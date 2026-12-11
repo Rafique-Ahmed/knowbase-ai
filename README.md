@@ -2,9 +2,19 @@
 
 > An AI-powered knowledge base and customer-support SaaS that answers questions using information from a user's own documents, with traceable source citations.
 
-**Status:** Planning / initial setup  
-**Development:** Solo developer using Cline CLI  
-**Budget:** Zero or very limited; never incur paid costs without approval.
+## Status
+
+**Milestones complete:** 0 through 10
+- Foundation: pnpm monorepo, TypeScript 5.9, Express 5, Mongoose 9, MongoDB
+- Authentication: better-auth with cookie sessions
+- Workspaces: CRUD with role-based access (owner/admin/member) and tenant isolation
+- Knowledge bases: CRUD scoped to workspaces, compound slug uniqueness
+- Document ingestion: PDF upload (15MB, magic-byte validation), pdf-parse extraction, 2000/200-char paragraph-aware chunking, DocumentChunk persistence
+- API docs: OpenAPI 3.0 auto-generated from Zod schemas, served at /docs
+- Testing: 54 integration tests (auth, isolation, KB, documents) — all passing
+- OpenAPI: swagger-ui-express at /docs, raw spec at /docs.json
+
+**Next:** Milestone 11 — Embeddings + retrieval (see memory-bank/activeContext.md)
 
 ## 1. Project vision
 

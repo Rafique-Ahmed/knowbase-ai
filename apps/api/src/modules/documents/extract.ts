@@ -42,23 +42,10 @@ export type ExtractionResult = {
 };
 
 export async function extractPdfText(buffer: Buffer): Promise<ExtractionResult> {
-  try {
-    // { max: 0 } disables page image rendering — avoids canvas dependency in Node
-    const result = await pdfParse(buffer, { max: 0 });
-    process.stderr.write(
-      `[pdf-parse] OK: text=${result.text?.length ?? 0} chars, pages=${result.numpages ?? 0}\n`
-    );
-    return {
-      text: result.text ?? "",
-      pageCount: result.numpages ?? 0,
-    };
-  } catch (err) {
-    process.stderr.write(
-      `[pdf-parse] ERROR: ${err instanceof Error ? err.message : String(err)}\n`
-    );
-    if (err instanceof Error && err.stack) {
-      process.stderr.write(`${err.stack}\n`);
-    }
-    throw err;
-  }
+  // { max: 0 } disables page image rendering — avoids canvas dependency in Node
+  const result = await pdfParse(buffer, { max: 0 });
+  return {
+    text: result.text ?? "",
+    pageCount: result.numpages ?? 0,
+  };
 }
