@@ -344,3 +344,5 @@ At the time this README was drafted:
 - No feature should be called implemented until verified in the repository.
 
 **Next action:** inspect the actual repository using Section 12, then proceed with onboarding and requirements.
+- Retrieval: local 384-dim embeddings via @huggingface/transformers,
+  cosine similarity search at /documents/search, ranked chunks with document names

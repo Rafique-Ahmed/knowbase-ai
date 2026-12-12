@@ -15,3 +15,14 @@
 - **document.service.ts** — synchronous extraction: extract → chunk → DocumentChunk.insertMany → status update
 - **Status transitions**: queued → ready (chunkCount>0) or failed (NO_TEXT_EXTRACTED, EXTRACTION_FAILED)
 - **Coverage**: 7 unit (chunker) + 15 integration (upload, extraction, persistence, errors) = **54/54**
+### STEP 8a+8b — Local embeddings + retrieval (COMPLETE)
+
+- TransformersEmbeddingProvider: Xenova/all-MiniLM-L6-v2, 384-dim, mean pooling, L2 normalized
+- Factory returns null in NODE_ENV=test (no model download in tests)
+- Embed-on-upload: non-fatal, chunks persist without vectors on failure
+- retrieval.ts: cosineSimilarity (dot product for normalized vectors) + rankBySimilarity
+- GET /api/workspaces/:wsId/knowledge-bases/:kbId/documents/search?q=...&topK=5
+- Full pipeline: upload → extract → chunk → embed → persist → search
+- Test coverage: 77/77 (5 embed, 7 retrieval, 6 search integration, 59 prior)
+- @huggingface/transformers@4.3.2 verified working (smoke test on real model)
+- Commit: 13c6204
