@@ -1,10 +1,11 @@
 import { Router } from "express";
+import { AppError } from "../../lib/AppError.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireWorkspaceMember } from "../../middleware/requireWorkspaceMember.js";
 import { requireWorkspaceRole } from "../../middleware/requireWorkspaceRole.js";
 import { upload } from "../../middleware/upload.js";
 import { validatePdf } from "../../middleware/validatePdf.js";
-import { uploadDocument, deleteDocument, listDocuments, getDocument } from "./document.service.js";
+import { uploadDocument, deleteDocument, listDocuments, getDocument, searchDocuments } from "./document.service.js";
 import type { DocumentDoc } from "../../models/Document.js";
 
 function toDTO(doc: DocumentDoc & { _id: unknown }): {
@@ -63,6 +64,21 @@ documentRouter.post(
 documentRouter.get("/", async (req: any, res: any) => {
   const docs = await listDocuments(req.params.workspaceId, req.params.kbId);
   res.json({ data: docs.map(toDTO) });
+});
+
+documentRouter.get("/search", async (req: any, res: any) => {
+  const workspaceId = req.params.workspaceId as string;
+  const kbId = req.params.kbId as string;
+  const q = String(req.query.q ?? "").trim();
+  const topKRaw = Number(req.query.topK ?? 5);
+  const topK = Number.isFinite(topKRaw) ? Math.min(Math.max(Math.floor(topKRaw), 1), 20) : 5;
+
+  if (!q) {
+    throw new AppError(400, "Query parameter 'q' is required", "QUERY_REQUIRED");
+  }
+
+  const results = await searchDocuments(workspaceId, kbId, q, topK);
+  res.json({ data: results });
 });
 
 documentRouter.get("/:docId", async (req: any, res: any) => {

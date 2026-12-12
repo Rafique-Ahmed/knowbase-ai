@@ -6,6 +6,9 @@ import { LocalStorage } from "../../lib/storage/local.js";
 import { logger } from "../../lib/logger.js";
 import { extractPdfText } from "./extract.js";
 import { chunkText } from "./chunk.js";
+import { createEmbeddingProvider } from "../../lib/providers/embeddingProvider.js";
+import { embedChunkTexts } from "./embed.js";
+import { rankBySimilarity, type RetrievalCandidate } from "./retrieval.js";
 
 const storage = new LocalStorage();
 
@@ -83,6 +86,21 @@ export async function uploadDocument(
 
     await DocumentChunk.insertMany(chunkDocs);
 
+    // Embed locally (Transformers.js). Non-fatal: if provider unavailable,
+    // chunks persist without vectors and status still becomes "ready".
+    const provider = createEmbeddingProvider();
+    const vectors = await embedChunkTexts(chunks, provider);
+
+    if (vectors) {
+      const ops = chunkDocs.map((c, idx) => ({
+        updateOne: {
+          filter: { documentId: c.documentId, position: c.position },
+          update: { $set: { embedding: vectors[idx] } },
+        },
+      }));
+      await DocumentChunk.bulkWrite(ops);
+    }
+
     await Document.updateOne(
       { _id: doc.id },
       { $set: { status: "ready", chunkCount: chunkDocs.length } }
@@ -153,4 +171,57 @@ export async function deleteDocument(workspaceId: string, kbId: string, docId: s
     // DB state is already consistent; log the orphan and continue.
     logger.warn({ err: cleanupErr, key: doc.storageKey }, "storage delete failed after DB cleanup");
   }
+}
+
+export async function searchDocuments(
+  workspaceId: string,
+  kbId: string,
+  query: string,
+  topK: number,
+) {
+  const kb = await KnowledgeBase.findOne({ _id: kbId, workspaceId }).lean();
+  if (!kb) {
+    throw new AppError(404, "Knowledge base not found", "KNOWLEDGE_BASE_NOT_FOUND");
+  }
+
+  const provider = createEmbeddingProvider();
+  if (!provider) return [];
+
+  const [queryVec] = await provider.embed([query]);
+  if (!queryVec || queryVec.length === 0) return [];
+
+  const rawChunks = await DocumentChunk.find({
+    workspaceId,
+    knowledgeBaseId: kbId,
+    embedding: { $exists: true, $ne: [] },
+  })
+    .select({ _id: 1, documentId: 1, text: 1, position: 1, page: 1, embedding: 1 })
+    .lean();
+
+  const candidates: RetrievalCandidate[] = rawChunks.map((c) => ({
+    // oxlint-disable-next-line no-underscore-dangle
+    chunkId: String(c._id),
+    documentId: String(c.documentId),
+    text: c.text,
+    position: c.position,
+    page: c.page ?? undefined,
+    embedding: c.embedding ?? [],
+  }));
+
+  const ranked = rankBySimilarity(queryVec, candidates, topK);
+  if (ranked.length === 0) return [];
+
+  const docIds = Array.from(new Set(ranked.map((r) => r.documentId)));
+  const docs = await Document.find({ _id: { $in: docIds } })
+    .select({ _id: 1, originalName: 1 })
+    .lean();
+  const docMap = new Map(
+    docs.map((d) => [// oxlint-disable-next-line no-underscore-dangle
+    String(d._id), d.originalName]),
+  );
+
+  return ranked.map((r) => ({
+    ...r,
+    documentName: docMap.get(r.documentId) ?? "unknown",
+  }));
 }
