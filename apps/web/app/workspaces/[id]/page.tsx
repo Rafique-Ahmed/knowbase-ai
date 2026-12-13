@@ -66,13 +66,11 @@ export default async function WorkspaceDetailPage({
           <span className="text-gray-900">{ws.name}</span>
         </nav>
 
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold text-gray-900">{ws.name}</h1>
-            <p className="text-sm text-gray-500">
-              /{ws.slug} · {ws.role}
-            </p>
-          </div>
+        <div className="mb-8">
+          <h1 className="text-3xl font-semibold text-gray-900">{ws.name}</h1>
+          <p className="text-sm text-gray-500">
+            /{ws.slug} · {ws.role}
+          </p>
         </div>
 
         <section className="mb-10">

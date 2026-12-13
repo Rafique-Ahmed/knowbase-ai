@@ -60,16 +60,11 @@ export function KbCreateForm({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-3 rounded border border-gray-200 bg-gray-50 p-4"
-    >
+    <form onSubmit={onSubmit} className="space-y-3 rounded border border-gray-200 bg-gray-50 p-4">
       <h3 className="font-medium text-gray-900">New knowledge base</h3>
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
-          {error}
-        </div>
+        <div className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</div>
       )}
 
       <div className="grid grid-cols-2 gap-2">

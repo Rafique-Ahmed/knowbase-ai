@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { FadeIn } from "@/components/motion/fade-in";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
+import Link from "next/dist/client/link";
 
 type WorkspaceDTO = {
   id: string;
@@ -43,6 +44,12 @@ export default async function WorkspacesPage() {
             Your workspaces
           </h1>
           <span className="text-sm text-gray-500">{session.email}</span>
+          <Link
+  href="/workspaces/new"
+  className="rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-800"
+>
+  New workspace
+</Link>
         </div>
 
         {workspaces.length === 0 ? (

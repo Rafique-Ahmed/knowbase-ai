@@ -57,22 +57,15 @@ export default function NewWorkspacePage() {
   return (
     <FadeIn>
       <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-        <form
-          onSubmit={onSubmit}
-          className="w-full max-w-md space-y-4 rounded-lg bg-white p-8 shadow"
-        >
+        <form onSubmit={onSubmit} className="w-full max-w-md space-y-4 rounded-lg bg-white p-8 shadow">
           <h1 className="text-2xl font-semibold text-gray-900">New workspace</h1>
 
           {error && (
-            <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </div>
+            <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
           )}
 
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-              Name
-            </label>
+            <label htmlFor="name" className="block text-sm font-medium text-gray-700">Name</label>
             <input
               id="name"
               type="text"
@@ -86,9 +79,7 @@ export default function NewWorkspacePage() {
           </div>
 
           <div>
-            <label htmlFor="slug" className="block text-sm font-medium text-gray-700">
-              Slug
-            </label>
+            <label htmlFor="slug" className="block text-sm font-medium text-gray-700">Slug</label>
             <input
               id="slug"
               type="text"
