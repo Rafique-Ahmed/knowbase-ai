@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { DocumentUpload } from "./document-upload";
 import { SearchBox } from "./search-box";
+import { FadeIn } from "@/components/motion/fade-in";
+import { Stagger, StaggerItem } from "@/components/motion/stagger";
 
 type WorkspaceDTO = {
   id: string;
@@ -83,6 +85,7 @@ export default async function KbDetailPage({
   const docs = docsBody?.data ?? [];
 
   return (
+     <FadeIn>
     <main className="mx-auto max-w-4xl px-4 py-12">
       <nav className="mb-6 text-sm text-gray-500">
         <Link href="/workspaces" className="hover:underline">
@@ -117,6 +120,7 @@ export default async function KbDetailPage({
         {docs.length === 0 ? (
           <p className="text-gray-600">No documents yet. Upload a PDF below.</p>
         ) : (
+          <Stagger>
           <ul className="mb-4 space-y-2">
             {docs.map((d) => (
               <li
@@ -147,10 +151,14 @@ export default async function KbDetailPage({
               </li>
             ))}
           </ul>
+          </Stagger>
+
         )}
 
         <DocumentUpload workspaceId={id} kbId={kbId} />
       </section>
     </main>
+      </FadeIn>
+
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, FormEvent } from "react";
+import { toast } from "react-toastify";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,11 +26,14 @@ export default function LoginPage() {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({ message: "Login failed" }));
-      setError(body.message ?? "Login failed");
+      const message = body.message ?? "Login failed";
+      setError(message);
+      toast.error(message);
       setLoading(false);
       return;
     }
 
+    toast.success("Signed in");
     router.push("/workspaces");
     router.refresh();
   }
@@ -49,7 +53,10 @@ export default function LoginPage() {
         )}
 
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-gray-700"
+          >
             Email
           </label>
           <input
@@ -63,7 +70,10 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="password"
+            className="block text-sm font-medium text-gray-700"
+          >
             Password
           </label>
           <input

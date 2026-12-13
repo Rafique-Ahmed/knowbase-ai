@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { FadeIn } from "@/components/motion/fade-in";
+import { Stagger, StaggerItem } from "@/components/motion/stagger";
 
 type WorkspaceDTO = {
   id: string;
@@ -27,38 +29,51 @@ export default async function WorkspacesPage() {
 
   const { cookies } = await import("next/headers");
   const cookieStore = await cookies();
-  const cookieHeader = cookieStore.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+  const cookieHeader = cookieStore
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
   const workspaces = await fetchWorkspaces(cookieHeader);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-12">
-      <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-3xl font-semibold text-gray-900">Your workspaces</h1>
-        <span className="text-sm text-gray-500">{session.email}</span>
-      </div>
+    <FadeIn>
+      <main className="mx-auto max-w-4xl px-4 py-12">
+        <div className="mb-8 flex items-center justify-between">
+          <h1 className="text-3xl font-semibold text-gray-900">
+            Your workspaces
+          </h1>
+          <span className="text-sm text-gray-500">{session.email}</span>
+        </div>
 
-      {workspaces.length === 0 ? (
-        <p className="text-gray-600">No workspaces yet. Creation UI is STEP 10b.</p>
-      ) : (
-        <ul className="space-y-2">
-          {workspaces.map((ws) => (
-            <li
-              key={ws.id}
-              className="rounded border border-gray-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-gray-900">{ws.name}</p>
-                  <p className="text-sm text-gray-500">/{ws.slug}</p>
-                </div>
-                <span className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700">
-                  {ws.role}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+        {workspaces.length === 0 ? (
+          <p className="text-gray-600">
+            No workspaces yet. Creation UI is STEP 10b.
+          </p>
+        ) : (
+          <Stagger>
+            <ul className="space-y-2">
+              {workspaces.map((ws) => (
+                <StaggerItem key={ws.id}>
+                  <li
+                    key={ws.id}
+                    className="rounded border border-gray-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium text-gray-900">{ws.name}</p>
+                        <p className="text-sm text-gray-500">/{ws.slug}</p>
+                      </div>
+                      <span className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700">
+                        {ws.role}
+                      </span>
+                    </div>
+                  </li>
+                </StaggerItem>
+              ))}
+            </ul>
+          </Stagger>
+        )}
+      </main>
+    </FadeIn>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-
+import { toast } from "react-toastify";
 import { useState, FormEvent } from "react";
 
 type SearchResult = {
@@ -42,6 +42,9 @@ export function SearchBox({
       const b = await res.json().catch(() => ({ error: { message: "Search failed" } }));
       setError(b.error?.message ?? "Search failed");
       setLoading(false);
+      const message = b.error?.message ?? "Search failed";
+setError(message);
+toast.error(message);
       return;
     }
 

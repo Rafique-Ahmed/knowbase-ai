@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+:root {
+  --toastify-color-light: #ffffff;
+  --toastify-color-success: #16a34a;
+  --toastify-color-error: #dc2626;
+  --toastify-color-warning: #f59e0b;
+  --toastify-color-info: #0ea5e9;
+  --toastify-text-color-light: #111827;
+  --toastify-toast-bd-radius: 0.5rem;
+}

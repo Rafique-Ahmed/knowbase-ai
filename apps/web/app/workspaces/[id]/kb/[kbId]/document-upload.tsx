@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import { useState, ChangeEvent, FormEvent } from "react";
 
 export function DocumentUpload({
@@ -21,47 +22,66 @@ export function DocumentUpload({
     setFile(f);
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!file) {
-      setError("Choose a PDF file first.");
-      return;
-    }
-    setError(null);
-    setUploading(true);
+async function onSubmit(e: FormEvent) {
+  e.preventDefault();
+  if (!file) {
+    toast.error("Choose a PDF first");
+    return;
+  }
+  setError(null);
+  setUploading(true);
 
-    const fd = new FormData();
-    fd.append("file", file);
+  const fd = new FormData();
+  fd.append("file", file);
 
+  const toastId = toast.loading(`Uploading ${file.name}…`);
+
+  try {
     const res = await fetch(
       `/api/workspaces/${workspaceId}/knowledge-bases/${kbId}/documents`,
-      {
-        method: "POST",
-        credentials: "include",
-        body: fd,
-      },
+      { method: "POST", credentials: "include", body: fd },
     );
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: { message: "Upload failed" } }));
-      setError(body.error?.message ?? "Upload failed");
-      setUploading(false);
-      return;
+      throw new Error(body.error?.message ?? "Upload failed");
     }
+
+    const body = await res.json();
+    toast.update(toastId, {
+      render: `${body.data.originalName} ready — ${body.data.chunkCount} chunks`,
+      type: "success",
+      isLoading: false,
+      autoClose: 4000,
+    });
 
     setFile(null);
     const input = document.getElementById("file-input") as HTMLInputElement | null;
     if (input) input.value = "";
-    setUploading(false);
     router.refresh();
+  } catch (err) {
+    toast.update(toastId, {
+      render: err instanceof Error ? err.message : "Upload failed",
+      type: "error",
+      isLoading: false,
+      autoClose: 5000,
+    });
+  } finally {
+    setUploading(false);
   }
+}
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3 rounded border border-gray-200 bg-gray-50 p-4">
+    <form
+      onSubmit={onSubmit}
+      className="space-y-3 rounded border border-gray-200 bg-gray-50 p-4"
+    >
       <h3 className="font-medium text-gray-900">Upload PDF</h3>
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</div>
+        <div className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+          {error}
+        </div>
       )}
 
       <input
@@ -81,7 +101,8 @@ export function DocumentUpload({
       </button>
 
       <p className="text-xs text-gray-500">
-        Max 15 MB. Extraction + local embedding runs synchronously — large PDFs may take a few seconds.
+        Max 15 MB. Extraction + local embedding runs synchronously — large PDFs
+        may take a few seconds.
       </p>
     </form>
   );
