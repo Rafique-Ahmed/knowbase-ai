@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, FormEvent } from "react";
 
@@ -101,9 +102,9 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-gray-600">
           Already have an account?{" "}
-          <a href="/login" className="text-gray-900 underline">
+          <Link href="/login" className="text-gray-900 underline">
             Sign in
-          </a>
+          </Link>
         </p>
       </form>
     </main>

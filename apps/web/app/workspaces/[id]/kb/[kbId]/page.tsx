@@ -1,4 +1,5 @@
 import { redirect, notFound } from "next/navigation";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { DocumentUpload } from "./document-upload";
@@ -28,7 +29,10 @@ type DocumentDTO = {
   createdAt: string;
 };
 
-async function fetchJson<T>(path: string, cookieHeader: string): Promise<T | null> {
+async function fetchJson<T>(
+  path: string,
+  cookieHeader: string,
+): Promise<T | null> {
   const res = await fetch(`http://localhost:4000${path}`, {
     headers: { Cookie: cookieHeader },
     cache: "no-store",
@@ -53,9 +57,15 @@ export default async function KbDetailPage({
   if (!session) redirect("/login");
 
   const cookieStore = await cookies();
-  const cookieHeader = cookieStore.getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+  const cookieHeader = cookieStore
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
 
-  const wsBody = await fetchJson<{ data: WorkspaceDTO }>(`/api/workspaces/${id}`, cookieHeader);
+  const wsBody = await fetchJson<{ data: WorkspaceDTO }>(
+    `/api/workspaces/${id}`,
+    cookieHeader,
+  );
   if (!wsBody) notFound();
   const ws = wsBody.data;
 
@@ -75,9 +85,13 @@ export default async function KbDetailPage({
   return (
     <main className="mx-auto max-w-4xl px-4 py-12">
       <nav className="mb-6 text-sm text-gray-500">
-        <a href="/workspaces" className="hover:underline">Workspaces</a>
+        <Link href="/workspaces" className="hover:underline">
+          Workspaces
+        </Link>
         {" / "}
-        <a href={`/workspaces/${id}`} className="hover:underline">{ws.name}</a>
+        <Link href={`/workspaces/${id}`} className="hover:underline">
+          {ws.name}
+        </Link>
         {" / "}
         <span className="text-gray-900">{kb.name}</span>
       </nav>
@@ -96,20 +110,27 @@ export default async function KbDetailPage({
       </section>
 
       <section className="mb-10">
-        <h2 className="mb-3 text-lg font-medium text-gray-900">Documents ({docs.length})</h2>
+        <h2 className="mb-3 text-lg font-medium text-gray-900">
+          Documents ({docs.length})
+        </h2>
 
         {docs.length === 0 ? (
           <p className="text-gray-600">No documents yet. Upload a PDF below.</p>
         ) : (
           <ul className="mb-4 space-y-2">
             {docs.map((d) => (
-              <li key={d.id} className="flex items-center justify-between rounded border border-gray-200 bg-white p-4 shadow-sm">
+              <li
+                key={d.id}
+                className="flex items-center justify-between rounded border border-gray-200 bg-white p-4 shadow-sm"
+              >
                 <div>
                   <p className="font-medium text-gray-900">{d.originalName}</p>
                   <p className="text-sm text-gray-500">
                     {formatBytes(d.sizeBytes)}
                     {d.status === "ready" && ` · ${d.chunkCount} chunks`}
-                    {d.status === "failed" && d.errorCode && ` · ${d.errorCode}`}
+                    {d.status === "failed" &&
+                      d.errorCode &&
+                      ` · ${d.errorCode}`}
                   </p>
                 </div>
                 <span
@@ -117,8 +138,8 @@ export default async function KbDetailPage({
                     d.status === "ready"
                       ? "bg-green-100 text-green-800"
                       : d.status === "failed"
-                      ? "bg-red-100 text-red-800"
-                      : "bg-yellow-100 text-yellow-800"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-yellow-100 text-yellow-800"
                   }`}
                 >
                   {d.status}
