@@ -44,13 +44,22 @@ export default async function WorkspacesPage() {
             Your workspaces
           </h1>
           <span className="text-sm text-gray-500">{session.email}</span>
-          <Link
-  href="/workspaces/new"
-  className="rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-800"
->
-  New workspace
-</Link>
         </div>
+        <div className="mb-8 flex items-center justify-between">
+  <h1 className="text-3xl font-semibold text-gray-900">Your workspaces</h1>
+  <div className="flex items-center gap-4">
+    <Link href="/dashboard" className="text-sm text-gray-600 hover:underline">
+      Dashboard
+    </Link>
+    <span className="text-sm text-gray-500">{session.email}</span>
+    <Link
+      href="/workspaces/new"
+      className="rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-800"
+    >
+      New workspace
+    </Link>
+  </div>
+</div>
 
         {workspaces.length === 0 ? (
           <p className="text-gray-600">

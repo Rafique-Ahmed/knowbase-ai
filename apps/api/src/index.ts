@@ -12,7 +12,7 @@ import { knowledgeBaseRouter } from "./modules/knowledgeBases/knowledgeBase.rout
 import { documentRouter } from "./modules/documents/document.routes.js";
 import { openApiDocument } from "./lib/openapi.js";
 import swaggerUi from "swagger-ui-express";
-
+import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 const app = express();
 app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
@@ -26,6 +26,7 @@ app.get("/api/me", requireAuth, (_req, res) => { res.json({ user: res.locals.use
 app.use("/api/workspaces/:workspaceId/knowledge-bases/:kbId/documents", documentRouter);
 app.use("/api/workspaces/:workspaceId/knowledge-bases", knowledgeBaseRouter);
 app.use("/api/workspaces", workspaceRouter);
+app.use("/api/dashboard", dashboardRouter);
 
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 app.get("/docs.json", (_req, res) => res.json(openApiDocument));
