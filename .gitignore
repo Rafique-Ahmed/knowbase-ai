@@ -20,3 +20,7 @@ NUL
 # Local document uploads (dev only)
 apps/api/uploads/
 apps/api/uploads-test/
+
+# Cookie files from curl testing
+ck.txt
+*.cookies.txt
