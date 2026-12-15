@@ -42,8 +42,8 @@ export type ExtractionResult = {
 };
 
 export async function extractPdfText(buffer: Buffer): Promise<ExtractionResult> {
-  // { max: 0 } disables page image rendering — avoids canvas dependency in Node
-  const result = await pdfParse(buffer, { max: 0 });
+  // No max limit: parse all pages. Omitting image-render options avoids canvas dependency.
+  const result = await pdfParse(buffer);
   return {
     text: result.text ?? "",
     pageCount: result.numpages ?? 0,

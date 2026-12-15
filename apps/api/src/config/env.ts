@@ -13,6 +13,9 @@ const envSchema = z.object({
   MAX_FILE_SIZE_MB: z.coerce.number().default(15),
   EMBEDDING_PROVIDER: z.string().optional(),
   VECTOR_STORE: z.string().optional(),
+
+    GEMINI_API_KEY: z.string().optional(),
+  GEMINI_ENABLED: z.enum(["true", "false"]).optional(),
 });
 
 export const env = envSchema.parse(process.env);

@@ -6,10 +6,11 @@ import { LocalStorage } from "../../lib/storage/local.js";
 import { logger } from "../../lib/logger.js";
 import { extractPdfText } from "./extract.js";
 import { chunkText } from "./chunk.js";
-import { createEmbeddingProvider } from "../../lib/providers/embeddingProvider.js";
 import { embedChunkTexts } from "./embed.js";
 import { rankBySimilarity, type RetrievalCandidate } from "./retrieval.js";
-
+import { createEmbeddingProvider } from "../../lib/providers/embeddingProvider.js";
+import { createLlmProvider } from "../../lib/providers/llmProvider.js";
+import { answerQuestion } from "./answer.js";
 const storage = new LocalStorage();
 
 export async function uploadDocument(
@@ -224,4 +225,35 @@ export async function searchDocuments(
     ...r,
     documentName: docMap.get(r.documentId) ?? "unknown",
   }));
+}
+
+export async function askQuestion(
+  workspaceId: string,
+  kbId: string,
+  question: string,
+) {
+  const kb = await KnowledgeBase.findOne({ _id: kbId, workspaceId }).lean();
+  if (!kb) {
+    throw new AppError(404, "Knowledge base not found", "KNOWLEDGE_BASE_NOT_FOUND");
+  }
+
+  const provider = createLlmProvider();
+  if (!provider) {
+    throw new AppError(
+      503,
+      "AI answers are not available. Set GEMINI_ENABLED=true and GEMINI_API_KEY in .env",
+      "LLM_UNAVAILABLE",
+    );
+  }
+
+  const retrieved = await searchDocuments(workspaceId, kbId, question, 5);
+
+  try {
+    return await answerQuestion(question, retrieved, provider);
+  } catch (err) {
+    if (err instanceof Error && err.message === "LLM_ERROR") {
+      throw new AppError(502, "AI provider error. Please try again.", "LLM_ERROR");
+    }
+    throw err;
+  }
 }

@@ -135,7 +135,7 @@ export default async function DashboardPage() {
             <Stagger>
               <ul className="space-y-2">
                 {stats.recentDocuments.map((d) => (
-                  <StaggerItem key={d._id}>
+                  <StaggerItem key={d["_id"]}>
                     <li className="flex items-center justify-between rounded border border-gray-200 bg-white p-3 shadow-sm">
                       <div>
                         <p className="font-medium text-gray-900">
@@ -151,8 +151,8 @@ export default async function DashboardPage() {
                             d.status === "ready"
                               ? "bg-green-100 text-green-800"
                               : d.status === "failed"
-                              ? "bg-red-100 text-red-800"
-                              : "bg-yellow-100 text-yellow-800"
+                                ? "bg-red-100 text-red-800"
+                                : "bg-yellow-100 text-yellow-800"
                           }`}
                         >
                           {d.status}

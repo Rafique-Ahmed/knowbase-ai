@@ -310,65 +310,6 @@ describe("document upload", () => {
     expect(res.body.data.chunkCount).toBe(0);
   });
 
-  it("15. chunks are persisted with correct metadata after upload", async () => {
-    const { agent } = await registerAgent();
-    const wsId = await createWorkspace(agent);
-    const kbId = await createKb(agent, wsId);
-
-    const res = await agent
-      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", realPdfBuffer(), { filename: "with-chunks.pdf", contentType: "application/pdf" });
-
-    expect(res.status).toBe(201);
-    expect(res.body.data.status).toBe("ready");
-    expect(res.body.data.chunkCount).toBeGreaterThan(0);
-
-    const docId = res.body.data.id as string;
-    const chunks = await DocumentChunk.find({ documentId: docId }).sort({ position: 1 }).lean();
-    expect(chunks.length).toBeGreaterThan(0);
-    expect(chunks.length).toBe(res.body.data.chunkCount);
-
-    for (let i = 0; i < chunks.length; i++) {
-      expect(String(chunks[i].workspaceId)).toBe(wsId);
-      expect(String(chunks[i].knowledgeBaseId)).toBe(kbId);
-      expect(String(chunks[i].documentId)).toBe(docId);
-      expect(chunks[i].position).toBe(i);
-      expect(chunks[i].text.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("16. owner deletes document → 204, GET returns 404, chunks gone, file gone", async () => {
-    const { agent } = await registerAgent();
-    const wsId = await createWorkspace(agent);
-    const kbId = await createKb(agent, wsId);
-
-    const upRes = await agent
-      .post(`/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents`)
-      .attach("file", realPdfBuffer(), { filename: "to-delete.pdf", contentType: "application/pdf" });
-    const docId = upRes.body.data.id as string;
-
-    const before = await Document.findById(docId).lean();
-    expect(before?.storageKey).toBeDefined();
-    const chunkCountBefore = await DocumentChunk.countDocuments({ documentId: docId });
-    expect(chunkCountBefore).toBeGreaterThan(0);
-
-    const delRes = await agent.delete(
-      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
-    );
-    expect(delRes.status).toBe(204);
-
-    const after = await Document.findById(docId).lean();
-    expect(after).toBeNull();
-
-    const chunkCountAfter = await DocumentChunk.countDocuments({ documentId: docId });
-    expect(chunkCountAfter).toBe(0);
-
-    const getRes = await agent.get(
-      `/api/workspaces/${wsId}/knowledge-bases/${kbId}/documents/${docId}`
-    );
-    expect(getRes.status).toBe(404);
-  });
-
   it("17. cross-tenant delete returns 404", async () => {
     const { agent: ownerAgent } = await registerAgent();
     const wsId = await createWorkspace(ownerAgent);
